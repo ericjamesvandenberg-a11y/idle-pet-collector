@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Idle Pet Collector — Gold & Shop</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  :root{
+    --bg1:#fdfbfb; --bg2:#ebedee;
+    --card:#fff; --muted:#555;
+    --green:#4CAF50; --blue:#2196F3; --gold:#FFD700;
+  }
+  body{
+    font-family: Inter, Arial, sans-serif;
+    margin:0; padding:18px; background:linear-gradient(180deg,var(--bg1),var(--bg2));
+    color:#222;
+  }
+  h1{text-align:center;margin:6px 0 14px;font-size:24px}
+  .container{max-width:980px;margin:0 auto}
+  .row{display:flex;gap:16px;flex-wrap:wrap}
+  .card{background:var(--card);padding:14px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,0.08);flex:1}
+  .small{flex:0 0 260px}
+  .center{text-align:center}
+  button{background:var(--green);color:#fff;border:0;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600}
+  button.secondary{background:#2196F3}
+  button.ghost{background:#eee;color:#333}
+  .stats p{margin:6px 0}
+  .pet-display{position:relative;width:220px;height:220px;margin:8px auto}
+  #petBase{font-size:6.2rem;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5}
+  .cosmetic-slot{position:absolute;font-size:2rem;z-index:10;pointer-events:none}
+  #slotHat{top:6%;left:50%;transform:translateX(-50%)}
+  #slotGlasses{top:40%;left:50%;transform:translateX(-50%)}
+  #slotAura{top:50%;left:50%;transform:translate(-50%,-50%);font-size:3.2rem;z-index:1;color:gold}
+  #slotCollar{top:66%;left:50%;transform:translateX(-50%)}
+  #slotScarf{top:60%;left:50%;transform:translateX(-50%)}
+  #slotBoots{bottom:6%;left:50%;transform:translateX(-50%)}
+  #slotPattern{top:50%;left:50%;transform:translate(-50%,-50%);opacity:0.5}
+  .equipped-list{margin-top:10px;text-align:center;color:#444}
+  .inventory-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:10px}
+  .item{background:#fafafa;border-radius:8px;padding:8px;display:flex;justify-content:space-between;align-items:center;border:1px solid #ececec}
+  .rarity{padding:4px 8px;border-radius:999px;font-weight:700;font-size:12px}
+  .Common{background:#e0e0e0;color:#333}.Uncommon{background:#a5d6a7;color:#1b5e20}.Rare{background:#90caf9;color:#0d47a1}
+  .Epic{background:#ce93d8;color:#4a148c}.Legendary{background:#fff176;color:#f57f17}
+  .Mythical{background:#ffb86b;color:#7a2e00}.Exotic{background:linear-gradient(90deg,#ff6fd8,#ffd86f);color:#222}
+  .progress{height:14px;background:#eee;border-radius:10px;overflow:hidden}
+  .fill{height:100%;width:0%;transition:width 0.4s linear}
+  #cosmeticBar{background:var(--green)}#animalBar{background:var(--blue)}#bonusFill{background:#f39c12}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+  .shop-grid{display:grid;grid-template-columns:1fr;gap:8px}
+  .shop-row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+  .gold{font-weight:800}
+  #rewardPop{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%) scale(1);font-size:48px;pointer-events:none;opacity:0;transition:all 0.35s ease}
+  .pet-effect{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:3rem;pointer-events:none}
+  .sparkle{animation:sparkle 1s infinite}
+  .shake{animation:shake 0.5s infinite}
+  @keyframes sparkle{0%{opacity:0;transform:translate(0,0) scale(.6)}50%{opacity:1;transform:translate(6px,-6px) scale(1)}100%{opacity:0;transform:translate(-6px,6px) scale(.6)}}
+  @keyframes shake{0%{transform:translate(-50%,-50%) rotate(0)}25%{transform:translate(-48%,-52%) rotate(-5deg)}50%{transform:translate(-50%,-48%) rotate(5deg)}75%{transform:translate(-52%,-50%) rotate(-5deg)}100%{transform:translate(-50%,-50%) rotate(0)}
+  }
+  .glow-common{box-shadow:0 0 20px 5px rgba(120,120,120,0.9)}
+  .glow-uncommon{box-shadow:0 0 20px 5px rgba(46,204,113,0.9)}
+  .glow-rare{box-shadow:0 0 20px 5px rgba(52,152,219,0.9)}
+  .glow-epic{box-shadow:0 0 20px 5px rgba(155,89,182,0.9)}
+  .glow-legendary{box-shadow:0 0 24px 8px rgba(241,196,15,0.95)}
+  .glow-mythical{box-shadow:0 0 24px 8px rgba(255,184,107,0.95)}
+  .glow-exotic{box-shadow:0 0 30px 10px rgba(255,111,216,0.95)}
+  /* reward pop styling for boost */
+  #bonusBar{margin-top:12px}
+  #bonusText{margin-top:6px;font-weight:700}
+  .muted{color:#666;font-size:13px}
+  @media (max-width:720px){ .row{flex-direction:column} .small{flex:1 1 auto} }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Idle Pet Collector — Gold & Shop</h1>
+
+  <div class="row">
+    <div class="card small stats">
+      <p><strong>In-game Time:</strong> <span id="time">0:00</span></p>
+      <p><strong>Gold:</strong> <span id="goldDisplay">0</span> 💰</p>
+      <p class="muted">Gold: +1 every 30s automatically</p>
+
+      <p><strong>Next Cosmetic:</strong> <span id="nextCosmetic">1:00</span></p>
+      <div class="progress" style="margin-bottom:6px"><div id="cosmeticBarFill" class="fill" style="background:var(--green)"></div></div>
+
+      <p><strong>Next Animal:</strong> <span id="nextAnimal">5:00</span></p>
+      <div class="progress" style="margin-bottom:10px"><div id="animalBarFill" class="fill" style="background:var(--blue)"></div></div>
+
+      <div id="bonusBar">
+        <h4 style="margin:6px 0 4px">Rarity Boost</h4>
+        <div class="progress"><div id="bonusFill" class="fill" style="background:#f39c12"></div></div>
+        <div id="bonusText">+0%</div>
+      </div>
+
+      <div class="controls">
+        <button onclick="toggleGame()"><span id="toggleText">Pause</span></button>
+        <button class="ghost" onclick="resetGame()">Reset</button>
+        <button class="ghost" onclick="downloadSave()">Download Save</button>
+        <input type="file" id="uploadSave" style="display:none" onchange="uploadSave(event)">
+        <button class="ghost" onclick="document.getElementById('uploadSave').click()">Upload Save</button>
+      </div>
+    </div>
+
+    <div class="card center">
+      <h3>Your Pet</h3>
+      <div class="pet-display">
+        <div id="slotAura" class="cosmetic-slot"></div>
+        <div id="petBase">🐶</div>
+        <div id="slotHat" class="cosmetic-slot"></div>
+        <div id="slotGlasses" class="cosmetic-slot"></div>
+        <div id="slotCollar" class="cosmetic-slot"></div>
+        <div id="slotScarf" class="cosmetic-slot"></div>
+        <div id="slotBoots" class="cosmetic-slot"></div>
+        <div id="slotPattern" class="cosmetic-slot"></div>
+      </div>
+
+      <label for="petSelect">Choose your active pet:</label><br/>
+      <select id="petSelect" onchange="changePet()" style="margin-top:6px;padding:6px 8px;border-radius:8px"></select>
+
+      <div class="equipped-list">
+        <strong>Equipped:</strong> <span id="equippedItems">None</span>
+      </div>
+    </div>
+
+    <div class="card small">
+      <h3>Shop</h3>
+      <div class="shop-grid">
+        <div class="shop-row">
+          <div>
+            <strong>Buy Random Animal</strong>
+            <div class="muted">Cost: 5 💰 — immediate animal (weighted)</div>
+          </div>
+          <div><button onclick="buyRandomAnimal()">Buy (5)</button></div>
+        </div>
+
+        <div class="shop-row">
+          <div>
+            <strong>Buy Random Cosmetic</strong>
+            <div class="muted">Cost: 2 💰 — immediate cosmetic</div>
+          </div>
+          <div><button onclick="buyRandomCosmetic()">Buy (2)</button></div>
+        </div>
+
+        <div class="shop-row">
+          <div>
+            <strong>Buy Luck Potion (5 min)</strong>
+            <div class="muted">Cost: 20 💰 — boosts rare chances for 5 minutes</div>
+          </div>
+          <div><button onclick="buyLuckPotion()">Buy (20)</button></div>
+        </div>
+
+        <div class="shop-row">
+          <div>
+            <strong>Buy Exotic Pack</strong>
+            <div class="muted">Cost: 50 💰 — heavy chance for Mythical/Exotic animals</div>
+          </div>
+          <div><button onclick="buyExoticPack()">Buy (50)</button></div>
+        </div>
+
+        <div style="margin-top:8px">
+          <small class="muted">Tip: owning more animals increases drop odds. Luck potion stacks with that.</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:14px">
+    <div class="card" style="flex:1 1 60%">
+      <h3>Cosmetics</h3>
+      <div id="cosmetics" class="inventory-list"></div>
+    </div>
+
+    <div class="card" style="flex:1 1 35%">
+      <h3>Animals Owned</h3>
+      <div id="animals" class="inventory-list"></div>
+    </div>
+  </div>
+
+  <div id="rewardPop"></div>
+</div>
+
+<!-- Optional sounds: include pop.mp3 and win.mp3 in same folder if you want audio -->
+<audio id="popSound" src="pop.mp3"></audio>
+<audio id="winSound" src="win.mp3"></audio>
+
+<script>
+/* ----------------------
+   Game State & Defaults
+   ---------------------- */
+let running = true;
+let inGameSeconds = 0;
+let nextCosmeticAt = 60;
+let nextAnimalAt = 300;
+let cosmetics = [];
+let animalsOwned = []; // each: {name,emoji,rarity}
+let equipped = []; // cosmetics equipped
+let currentPet = "🐶";
+let gold = 0;
+let lastGoldTick = 0; // seconds
+let luckPotionExpires = 0; // epoch secs (Date.now()/1000) when potion wears off
+
+/* Rarity system */
+const rarities = [
+  { key: "Exotic", weight: 0.5 },
+  { key: "Mythical", weight: 1 },
+  { key: "Legendary", weight: 4 },
+  { key: "Epic", weight: 8 },
+  { key: "Rare", weight: 12 },
+  { key: "Uncommon", weight: 25 },
+  { key: "Common", weight: 50 }
+];
+/* cosmetic parts and emoji mapping */
+const cosmeticParts = ["Hat","Collar","Glasses","Aura","Pattern","Boots","Scarf"];
+const cosmeticEmojis = { Hat:"🎩", Collar:"💍", Glasses:"👓", Aura:"✨", Pattern:"🌀", Boots:"👢", Scarf:"🧣" };
+
+/* Expanded animal pool */
+const animalsPool = [
+  { name: "Dog", emoji: "🐶", rarity: "Common" },
+  { name: "Cat", emoji: "🐱", rarity: "Common" },
+  { name: "Fish", emoji: "🐟", rarity: "Common" },
+  { name: "Rabbit", emoji: "🐰", rarity: "Uncommon" },
+  { name: "Turtle", emoji: "🐢", rarity: "Uncommon" },
+  { name: "Fox", emoji: "🦊", rarity: "Rare" },
+  { name: "Panda", emoji: "🐼", rarity: "Rare" },
+  { name: "Lion", emoji: "🦁", rarity: "Rare" },
+  { name: "Dragon", emoji: "🐉", rarity: "Epic" },
+  { name: "Phoenix", emoji: "  phoenix", rarity: "Mythical" }, // fallback textual if emoji unavailable
+  { name: "Unicorn", emoji: "🦄", rarity: "Legendary" },
+  { name: "Pegacorn", emoji: "🦄", rarity: "Mythical" },
+  { name: "Kraken", emoji: "🦑", rarity: "Exotic" },
+  { name: "Seraph", emoji: "🪶", rarity: "Exotic" },
+  { name: "Dragon-Prime", emoji: "🐲", rarity: "Mythical" },
+  {name:"Alien", emoji:"👽", type:"exotic", rarity:7}
+];
+/* ensure animalsPool entries exist for rarities; for Exotic and Mythical we have few entries but acceptable */
+
+/* --- helper utilities --- */
+function saveGame(){
+  const data = {
+    inGameSeconds, nextCosmeticAt, nextAnimalAt, cosmetics, animalsOwned, equipped, currentPet, gold, luckPotionExpires, lastGoldTick
+  };
+  localStorage.setItem("idlePetSaveV2", JSON.stringify(data));
+}
+function loadGame(){
+  try{
+    const raw = localStorage.getItem("idlePetSaveV2");
+    if(!raw) return;
+    const s = JSON.parse(raw);
+    inGameSeconds = s.inGameSeconds || 0;
+    nextCosmeticAt = s.nextCosmeticAt || 60;
+    nextAnimalAt = s.nextAnimalAt || 300;
+    cosmetics = s.cosmetics || [];
+    animalsOwned = s.animalsOwned || [];
+    equipped = s.equipped || [];
+    currentPet = s.currentPet || (animalsOwned[0] ? animalsOwned[0].emoji : "🐶");
+    gold = s.gold || 0;
+    luckPotionExpires = s.luckPotionExpires || 0;
+    lastGoldTick = s.lastGoldTick || 0;
+  }catch(e){ console.error("Load failed", e); }
+}
+
+/* calculates bonus percent (2% per owned animal, capped 20%) */
+function getOwnedBonusPercent(){
+  return Math.min(animalsOwned.length * 2, 20);
+}
+/* returns whether luck potion active */
+function isLuckActive(){
+  return Date.now()/1000 < luckPotionExpires;
+}
+
+/* Weighted picker accepts items where each has key/weight or weight property */
+function weightedPick(items){
+  // base total
+  // We will apply two boosts:
+  // 1) owned animals bonus -> increases weight multipliers for rarer items
+  // 2) luck potion multiplier -> more aggressive boost
+  const ownedBonus = getOwnedBonusPercent() / 100; // e.g. 0.12
+  const luckMult = isLuckActive() ? 2.0 : 1.0; // luck potion doubles rare boosts
+
+  // map rarities to multiplier: common gets small multiplier, exotic/mythical highest
+  // We'll derive by key string
+  const factorFor = (key) => {
+    key = (key || "").toString();
+    let base = 1;
+    if(key === "Uncommon") base = 1 + ownedBonus * 0.5;
+    if(key === "Rare") base = 1 + ownedBonus * 1.0;
+    if(key === "Epic") base = 1 + ownedBonus * 1.5;
+    if(key === "Legendary") base = 1 + ownedBonus * 2.0;
+    if(key === "Mythical") base = 1 + ownedBonus * 2.5;
+    if(key === "Exotic") base = 1 + ownedBonus * 3.0;
+    // apply luck
+    if(luckMult > 1 && (key==="Rare" || key==="Epic" || key==="Legendary" || key==="Mythical" || key==="Exotic")){
+      base *= luckMult;
+    }
+    return base;
+  };
+
+  const adjusted = items.map(it => {
+    // items can be rarity objects with key property OR custom animals with 'rarity' etc.
+    const k = it.key || it.rarity || it.type;
+    const w = it.weight != null ? it.weight : (it.w || 1);
+    const f = factorFor(k);
+    return Object.assign({}, it, { _adjWeight: w * f });
+  });
+  const total = adjusted.reduce((s,i)=>s + (i._adjWeight||0), 0);
+  let r = Math.random() * total;
+  for(const a of adjusted){
+    if(r < (a._adjWeight||0)) return a;
+    r -= (a._adjWeight||0);
+  }
+  return adjusted[adjusted.length-1];
+}
+
+/* roll cosmetic */
+function rollCosmetic(){
+  const r = weightedPick(rarities);
+  const part = cosmeticParts[Math.floor(Math.random() * cosmeticParts.length)];
+  const adj = r.key + " " + part;
+  return { name: adj, rarity: r.key, part };
+}
+
+/* roll animal: we map rarities to pool in animalsPool (use rarity from weightedPick) */
+function rollAnimal(customBias){
+  // If a customBias param is provided (e.g., exotic pack), we'll create a temporary rarities list with boosted exotic/mythical weights
+  let chosenRarityObj;
+  if(customBias === "exoticPack"){
+    // create boosted rarities: shift weight heavily to Exotic & Mythical
+    const boosted = rarities.map(r => {
+      const copy = Object.assign({}, r);
+      if(copy.key === "Exotic") copy.weight *= 18;
+      if(copy.key === "Mythical") copy.weight *= 12;
+      if(copy.key === "Legendary") copy.weight *= 6;
+      if(copy.key === "Epic") copy.weight *= 2.5;
+      return copy;
+    });
+    chosenRarityObj = weightedPick(boosted);
+  } else {
+    chosenRarityObj = weightedPick(rarities);
+  }
+  const rarity = chosenRarityObj.key;
+  // pick from pool matching that rarity; fallback to nearest lower rarity if none
+  const pool = animalsPool.filter(a => a.rarity === rarity);
+  if(pool.length > 0) return pool[Math.floor(Math.random() * pool.length)];
+  // fallback search for any with same rarity key (case) or nearest
+  const fallback = animalsPool[Math.floor(Math.random() * animalsPool.length)];
+  return fallback;
+}
+
+/* UI helpers to create item DOM */
+function createCosmeticElement(c){
+  const div = document.createElement("div");
+  div.className = "item " + c.rarity;
+  const left = document.createElement("div");
+  left.textContent = (cosmeticEmojis[c.part] || "") + " " + c.name;
+  const right = document.createElement("div");
+  const raritySpan = document.createElement("span");
+  raritySpan.className = "rarity " + c.rarity;
+  raritySpan.textContent = c.rarity;
+  const btn = document.createElement("button");
+  btn.style.marginLeft = "8px";
+  btn.textContent = equipped.find(e => e.part === c.part && e.name === c.name) ? "Unequip" : "Equip";
+  btn.onclick = () => { equipCosmeticByObject(c); updateCosmeticsListDOM(); };
+  right.appendChild(raritySpan);
+  right.appendChild(btn);
+  div.appendChild(left);
+  div.appendChild(right);
+  return div;
+}
+function createAnimalElement(a){
+  const div = document.createElement("div");
+  div.className = "item " + a.rarity;
+  const left = document.createElement("div");
+  left.textContent = (a.emoji || "") + " " + a.name;
+  const right = document.createElement("div");
+  const raritySpan = document.createElement("span");
+  raritySpan.className = "rarity " + a.rarity;
+  raritySpan.textContent = a.rarity;
+  const btn = document.createElement("button");
+  btn.className = "ghost";
+  btn.style.background = "#ddd";
+  btn.style.color = "#333";
+  btn.style.marginLeft = "8px";
+  btn.textContent = "Select";
+  btn.onclick = () => { currentPet = a.emoji; document.getElementById("petBase").textContent = currentPet; saveGame(); updatePetDropdown(); };
+  right.appendChild(raritySpan);
+  right.appendChild(btn);
+  div.appendChild(left);
+  div.appendChild(right);
+  return div;
+}
+
+/* update cosmetics DOM list */
+function updateCosmeticsListDOM(){
+  const cosDiv = document.getElementById("cosmetics");
+  cosDiv.innerHTML = "";
+  cosmetics.slice().reverse().forEach(c => {
+    cosDiv.appendChild(createCosmeticElement(c));
+  });
+}
+
+/* update animals owned DOM list */
+function updateAnimalsListDOM(){
+  const anDiv = document.getElementById("animals");
+  anDiv.innerHTML = "";
+  animalsOwned.slice().reverse().forEach(a => {
+    anDiv.appendChild(createAnimalElement(a));
+  });
+}
+
+/* equip / unequip by passing object */
+function equipCosmeticByObject(item){
+  const existing = equipped.find(e => e.part === item.part && e.name === item.name);
+  if(existing){
+    equipped = equipped.filter(e => !(e.part === item.part && e.name === item.name));
+  } else {
+    // ensure only one per part
+    equipped = equipped.filter(e => e.part !== item.part);
+    equipped.push(item);
+  }
+  updateEquippedDOM();
+  saveGame();
+}
+
+/* update equipped DOM and pet overlay */
+function updateEquippedDOM(){
+  const eq = document.getElementById("equippedItems");
+  eq.textContent = equipped.length ? equipped.map(e => e.name).join(", ") : "None";
+  // clear slots
+  document.querySelectorAll(".cosmetic-slot").forEach(s => s.textContent = "");
+  equipped.forEach(e => {
+    const slot = document.getElementById("slot" + e.part);
+    if(slot) slot.textContent = cosmeticEmojis[e.part] || "★";
+  });
+  // update cosmetics list so buttons show proper text
+  updateCosmeticsListDOM();
+}
+
+/* populate pet selector only with owned animals */
+function updatePetDropdown(){
+  const sel = document.getElementById("petSelect");
+  sel.innerHTML = "";
+  animalsOwned.forEach(a => {
+    const opt = document.createElement("option");
+    opt.value = a.emoji;
+    opt.textContent = `${a.emoji} ${a.name} (${a.rarity})`;
+    sel.appendChild(opt);
+  });
+  // if you own none, create a default from animalsPool common
+  if(animalsOwned.length === 0){
+    // give them an initial Dog if none owned
+    const starter = animalsPool.find(x => x.name === "Dog") || animalsPool[0];
+    animalsOwned.push({ ...starter });
+    updateAnimalsListDOM();
+    saveGame();
+  }
+  // ensure currentPet is valid
+  if(!animalsOwned.find(a => a.emoji === currentPet)){
+    currentPet = animalsOwned[0].emoji;
+    document.getElementById("petBase").textContent = currentPet;
+  }
+  sel.value = currentPet;
+}
+
+/* show reward pop with rarity color and text (and bonus) */
+function showRewardPop(item, isAnimal=false){
+  const pop = document.getElementById("rewardPop");
+  pop.style.opacity = 1;
+  pop.style.transform = "translate(-50%,-50%) scale(1.15)";
+  let text = item.emoji || cosmeticEmojis[item.part] || "★";
+  pop.textContent = text;
+  // color glow by rarity if animal
+  const r = item.rarity || item.rarity;
+  // add text for animals containing boost
+  if(isAnimal){
+    const bonus = getOwnedBonusPercent();
+    setTimeout(()=>{ pop.textContent = `${item.emoji || "★"}  +${bonus}% Boost`; }, 300);
+  }
+  // style glow on bonusBar by rarity
+  const bb = document.getElementById("bonusBar");
+  bb.classList.remove("glow-common","glow-uncommon","glow-rare","glow-epic","glow-legendary","glow-mythical","glow-exotic");
+  const rar = (item.rarity || item.rarity || "Common");
+  const map = {
+    "Common":"glow-common","Uncommon":"glow-uncommon","Rare":"glow-rare","Epic":"glow-epic","Legendary":"glow-legendary","Mythical":"glow-mythical","Exotic":"glow-exotic"
+  };
+  if(map[rar]) bb.classList.add(map[rar]);
+  setTimeout(()=>{ pop.style.opacity = 0; pop.style.transform = "translate(-50%,-50%) scale(1)"; bb.classList.remove(map[rar]); }, 1400);
+}
+
+/* -- Gold tick + timers -- */
+function doGoldTick(){
+  // gold every 30s since lastGoldTick; we measure using inGameSeconds
+  if(inGameSeconds - lastGoldTick >= 30){
+    const increments = Math.floor((inGameSeconds - lastGoldTick) / 30);
+    gold += increments;
+    lastGoldTick += increments * 30;
+    updateGoldDisplay();
+    saveGame();
+  }
+}
+function updateGoldDisplay(){
+  document.getElementById("goldDisplay").textContent = gold;
+}
+
+/* buying functions */
+function buyRandomAnimal(){
+  if(gold < 5){ alert("Not enough gold."); return; }
+  gold -= 5; updateGoldDisplay();
+  // roll like normal animal (no customBias)
+  const a = rollAnimal();
+  animalsOwned.push(a);
+  updateAnimalsListDOM();
+  updatePetDropdown();
+  showRewardPop(a, true);
+  saveGame();
+}
+function buyRandomCosmetic(){
+  if(gold < 2){ alert("Not enough gold."); return; }
+  gold -= 2; updateGoldDisplay();
+  const c = rollCosmetic();
+  cosmetics.push(c);
+  updateCosmeticsListDOM();
+  showRewardPop({ emoji: cosmeticEmojis[c.part], rarity: c.rarity }, false);
+  saveGame();
+}
+function buyLuckPotion(){
+  if(gold < 20){ alert("Not enough gold."); return; }
+  gold -= 20; updateGoldDisplay();
+  // set potion to last 300 seconds
+  const now = Date.now()/1000;
+  luckPotionExpires = Math.max(luckPotionExpires, now) + 300; // add 5 minutes on top of existing if active
+  saveGame();
+  // flash bonus bar
+  flashBonusBar();
+  alert("Luck potion active for 5 minutes!");
+}
+function buyExoticPack(){
+  if(gold < 50){ alert("Not enough gold."); return; }
+  gold -= 50; updateGoldDisplay();
+  // Exotic pack uses special bias
+  const a = rollAnimal("exoticPack");
+  animalsOwned.push(a);
+  updateAnimalsListDOM();
+  updatePetDropdown();
+  showRewardPop(a, true);
+  saveGame();
+}
+
+/* flash bonus bar helper */
+function flashBonusBar(){
+  const bar = document.getElementById("bonusBar");
+  bar.classList.add("glow-legendary");
+  setTimeout(()=>bar.classList.remove("glow-legendary"),900);
+}
+
+/* tick: run every second */
+function formatTime(secs){ const m = Math.floor(secs/60); const s = secs % 60; return `${m}:${s.toString().padStart(2,"0")}`; }
+function tick(){
+  if(!running) return;
+  inGameSeconds++;
+  // update clocks
+  document.getElementById("time").textContent = formatTime(inGameSeconds);
+
+  document.getElementById("nextCosmetic").textContent = formatTime(Math.max(0, nextCosmeticAt - inGameSeconds));
+  document.getElementById("nextAnimal").textContent = formatTime(Math.max(0, nextAnimalAt - inGameSeconds));
+
+  // progress bars (based on remaining for next reward)
+  const cosmeticProgressPct = Math.min(100, ((inGameSeconds % 60) / 60) * 100);
+  const animalProgressPct = Math.min(100, ((inGameSeconds % 300) / 300) * 100);
+  document.getElementById("cosmeticBarFill").style.width = cosmeticProgressPct + "%";
+  document.getElementById("animalBarFill").style.width = animalProgressPct + "%";
+
+  // Bonus bar update
+  const bonus = getOwnedBonusPercent();
+  document.getElementById("bonusFill").style.width = (bonus / 20 * 100) + "%";
+  document.getElementById("bonusText").textContent = "+" + bonus + "%";
+
+  // gold tick
+  doGoldTick();
+
+  // cosmetic drop
+  if(inGameSeconds >= nextCosmeticAt){
+    const c = rollCosmetic();
+    cosmetics.push(c);
+    updateCosmeticsListDOM();
+    // play sound depending on rarity
+    playSoundForRarity(c.rarity);
+    // show pop
+    showRewardPop({ emoji: cosmeticEmojis[c.part], rarity: c.rarity }, false);
+    nextCosmeticAt += 60;
+    saveGame();
+  }
+  // animal drop
+  if(inGameSeconds >= nextAnimalAt){
+    const a = rollAnimal();
+    animalsOwned.push(a);
+    updateAnimalsListDOM();
+    updatePetDropdown();
+    playSoundForRarity(a.rarity);
+    showRewardPop(a, true);
+    // glow special rarity on bonus bar
+    const bb = document.getElementById("bonusBar");
+    bb.classList.add("glow-" + (a.rarity||"Common").toLowerCase());
+    setTimeout(()=>bb.classList.remove("glow-" + (a.rarity||"Common").toLowerCase()), 1000);
+    nextAnimalAt += 300;
+    saveGame();
+  }
+
+  // if luck potion expired update UI
+  if(!isLuckActive() && luckPotionExpires !== 0){ // just expired
+    luckPotionExpires = 0;
+    saveGame();
+  }
+}
+
+/* sound helper */
+function playSoundForRarity(r){
+  try{
+    const win = document.getElementById("winSound");
+    const pop = document.getElementById("popSound");
+    if(!win || !pop) return;
+    if(r === "Rare" || r === "Epic" || r === "Legendary" || r === "Mythical" || r === "Exotic"){
+      win.currentTime = 0; win.play();
+    } else {
+      pop.currentTime = 0; pop.play();
+    }
+  }catch(e){}
+}
+
+/* UI interactions */
+function toggleGame(){ running = !running; document.getElementById("toggleText").textContent = running ? "Pause" : "Start"; }
+function resetGame(){
+  if(!confirm("Reset game? This will clear progress.")) return;
+  inGameSeconds = 0; nextCosmeticAt = 60; nextAnimalAt = 300; cosmetics = []; animalsOwned = []; equipped = []; currentPet = "🐶"; gold = 0; luckPotionExpires = 0; lastGoldTick = 0;
+  updateCosmeticsListDOM(); updateAnimalsListDOM(); updateEquippedDOM(); updatePetDropdown(); updateGoldDisplay(); saveGame();
+}
+function downloadSave(){
+  saveGame();
+  const data = localStorage.getItem("idlePetSaveV2");
+  const blob = new Blob([data], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "idle-pet-save.json"; a.click();
+  URL.revokeObjectURL(url);
+}
+function uploadSave(e){
+  const f = e.target.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = function(ev){
+    try{
+      localStorage.setItem("idlePetSaveV2", ev.target.result);
+      loadGame();
+      updateCosmeticsListDOM(); updateAnimalsListDOM(); updateEquippedDOM(); updatePetDropdown(); updateGoldDisplay();
+      alert("Save loaded!");
+    }catch(err){ alert("Failed to load save."); }
+  };
+  reader.readAsText(f);
+}
+
+function changePet(){
+  const sel = document.getElementById("petSelect");
+  currentPet = sel.value;
+  document.getElementById("petBase").textContent = currentPet;
+  saveGame();
+}
+
+/* init / boot */
+function boot(){
+  loadGame();
+  // ensure starter pet exists if none
+  if(animalsOwned.length === 0){
+    const starter = animalsPool.find(x => x.name === "Dog") || animalsPool[0];
+    animalsOwned.push({...starter});
+  }
+  updateAnimalsListDOM();
+  updateCosmeticsListDOM();
+  updateEquippedDOM();
+  updatePetDropdown();
+  updateGoldDisplay();
+  // set initial petBase
+  if(!currentPet && animalsOwned[0]) currentPet = animalsOwned[0].emoji;
+  document.getElementById("petBase").textContent = currentPet;
+  // set lastGoldTick baseline if zero
+  if(!lastGoldTick) lastGoldTick = inGameSeconds;
+  // start tick
+  setInterval(tick, 1000);
+}
+
+/* initial boot */
+boot();
+
+</script>
+</body>
+</html>
